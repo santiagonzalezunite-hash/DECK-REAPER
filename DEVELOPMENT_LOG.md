@@ -46,13 +46,20 @@ Primer commit:
 
 ### Fase 1.4 — Consolidación documental
 
-Estado: En progreso.
+Estado: Completada.
 
 Actividades:
 - Actualización del README.md para definir el objetivo, el MVP y las funcionalidades futuras.
 - Ampliación del ARCHITECTURE.md para documentar los componentes, la comunicación, la persistencia y los requisitos de seguridad.
 - Ampliación del DECISIONS.md para registrar decisiones, tecnologías propuestas y aspectos pendientes de investigación.
 - Incorporación de los requisitos de entrega y evaluación del hackathon.
+- Auditoría y actualización de .gitignore.
+- Validación conjunta de los cinco documentos.
+- Comprobación de formato mediante git diff --check.
+- Publicación de los cambios en GitHub.
+
+Commit de consolidación:
+d9318b7 — docs: consolidate project architecture and documentation.
 
 Observaciones:
 - La arquitectura continúa siendo preliminar.
@@ -64,9 +71,9 @@ Observaciones:
 
 ## Próximos pasos
 
-1. Finalizar la revisión de la documentación.
-2. Auditar .gitignore.
-3. Comprobar la coherencia entre los documentos.
-4. Validar los cambios y realizar un nuevo commit.
-5. Consolidar la arquitectura técnica y los servicios AWS.
-6. Preparar el entorno de desarrollo y comenzar la implementación del MVP.
+1. Diseñar y validar la arquitectura técnica.
+2. Investigar la comunicación remota y NAT/CGNAT.
+3. Seleccionar los servicios AWS necesarios.
+4. Validar las tecnologías propuestas.
+5. Preparar el entorno de desarrollo.
+6. Implementar progresivamente el MVP.
