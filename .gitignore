@@ -32,3 +32,17 @@ logs/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Frontend dependencies and build files
+node_modules/
+dist/
+build/
+
+# Test coverage
+.coverage
+coverage.xml
+htmlcov/
+
+# Temporary editor files
+*.swp
+*.swo
