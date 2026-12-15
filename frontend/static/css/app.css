@@ -1,0 +1,20 @@
+:root { color-scheme: dark; --bg:#101419; --panel:#1a232f; --line:#33445a; --text:#f4f7fa; --accent:#5fa8ff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px system-ui,sans-serif; }
+.topbar { display:flex; justify-content:space-between; align-items:center; padding:.8rem 1rem; background:var(--panel); }
+.auth-card { max-width:420px; margin:12vh auto; padding:1.25rem; background:var(--panel); border-radius:14px; }
+form { display:grid; gap:.65rem; }
+input,button { width:100%; border:1px solid var(--line); border-radius:8px; padding:.75rem; font:inherit; }
+input { background:#111820; color:white; }
+button { background:#26384f; color:white; cursor:pointer; }
+button:hover { border-color:var(--accent); }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; padding:1rem; }
+.panel { background:var(--panel); border-radius:12px; padding:1rem; min-height:50vh; }
+.cards { display:grid; gap:.75rem; margin-top:.75rem; }
+.device { border:1px solid var(--line); border-radius:9px; padding:.75rem; }
+.remote-controls { display:flex; gap:.5rem; }
+.remote-controls button { flex:1; }
+.screen { display:block; width:100%; max-height:55vh; object-fit:contain; background:#000; touch-action:none; }
+#agent-credentials { overflow-wrap:anywhere; white-space:pre-wrap; border:1px solid var(--line); padding:.75rem; }
+#api-status { color:#b9c7d6; }
+@media (max-width:700px) { .layout { grid-template-columns:1fr; } .auth-card { margin:4vh 1rem; } }

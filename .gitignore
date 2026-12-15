@@ -46,3 +46,28 @@ htmlcov/
 # Temporary editor files
 *.swp
 *.swo
+
+# DECK REMOTE AI - TLS development certificates
+agent/security/certificates/
+*.key
+*.pem
+agent/security/certificates/server.key
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Secrets and certificates
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Local generated files
+*.log
+
+# Backup files
+*.bak

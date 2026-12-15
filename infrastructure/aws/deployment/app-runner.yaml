@@ -1,0 +1,174 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "DECK REMOTE AI backend on AWS App Runner with PostgreSQL"
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: URI of an ECR image containing the Django backend
+  AppName:
+    Type: String
+    Default: deck-remote-ai
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetOne:
+    Type: AWS::EC2::Subnet::Id
+  SubnetTwo:
+    Type: AWS::EC2::Subnet::Id
+  DjangoAllowedHosts:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9][A-Za-z0-9.-]*(,[A-Za-z0-9][A-Za-z0-9.-]*)*$'
+    Description: Comma-separated exact public hostnames; wildcards are not allowed.
+  DjangoCsrfTrustedOrigins:
+    Type: String
+    AllowedPattern: '^https://[A-Za-z0-9][A-Za-z0-9.-]*(,https://[A-Za-z0-9][A-Za-z0-9.-]*)*$'
+    Description: Comma-separated HTTPS origins matching the public hostnames.
+
+Resources:
+  DatabaseCredentials:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "${AppName}/postgres"
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"deck"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+  DjangoSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "${AppName}/django-key"
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludePunctuation: true
+
+  AppRunnerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: DECK App Runner egress
+      VpcId: !Ref VpcId
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL access for App Runner
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref AppRunnerSecurityGroup
+
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private subnets for DECK database
+      SubnetIds:
+        - !Ref SubnetOne
+        - !Ref SubnetTwo
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: "16"
+      DBInstanceClass: db.t3.micro
+      AllocatedStorage: 20
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: deck
+      MasterUsername: deck
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DatabaseCredentials}:SecretString:password}}"
+      PubliclyAccessible: false
+      VPCSecurityGroups:
+        - !Ref DatabaseSecurityGroup
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+
+  AppRunnerVpcConnector:
+    Type: AWS::AppRunner::VpcConnector
+    Properties:
+      VpcConnectorName: !Sub "${AppName}-connector"
+      Subnets:
+        - !Ref SubnetOne
+        - !Ref SubnetTwo
+      SecurityGroups:
+        - !Ref AppRunnerSecurityGroup
+
+  AppRunnerAccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: build.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess
+
+  AppRunnerInstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: tasks.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadDatabaseSecret
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref DatabaseCredentials
+                  - !Ref DjangoSecret
+
+  BackendService:
+    Type: AWS::AppRunner::Service
+    Properties:
+      ServiceName: !Ref AppName
+      SourceConfiguration:
+        AuthenticationConfiguration:
+          AccessRoleArn: !GetAtt AppRunnerAccessRole.Arn
+        ImageRepository:
+          ImageIdentifier: !Ref ImageUri
+          ImageRepositoryType: ECR
+          ImageConfiguration:
+            Port: "8000"
+            RuntimeEnvironmentVariables:
+              DJANGO_DEBUG: "false"
+              DJANGO_SECURE_COOKIES: "true"
+              DJANGO_SECURE_SSL_REDIRECT: "true"
+              DJANGO_SECURE_HSTS_SECONDS: "300"
+              DJANGO_ALLOWED_HOSTS: !Ref DjangoAllowedHosts
+              DJANGO_CSRF_TRUSTED_ORIGINS: !Ref DjangoCsrfTrustedOrigins
+              POSTGRES_DB: deck
+              POSTGRES_USER: deck
+              POSTGRES_HOST: !GetAtt Database.Endpoint.Address
+              POSTGRES_PORT: "5432"
+              POSTGRES_SSLMODE: require
+            RuntimeEnvironmentSecrets:
+              DJANGO_SECRET_KEY: !Ref DjangoSecret
+              POSTGRES_PASSWORD: !Sub "${DatabaseCredentials}:password::"
+      InstanceConfiguration:
+        InstanceRoleArn: !GetAtt AppRunnerInstanceRole.Arn
+      NetworkConfiguration:
+        EgressConfiguration:
+          EgressType: VPC
+          VpcConnectorArn: !GetAtt AppRunnerVpcConnector.VpcConnectorArn
+      HealthCheckConfiguration:
+        Protocol: HTTP
+        Path: /login/
+        Interval: 10
+        Timeout: 5
+        UnhealthyThreshold: 5
+        HealthyThreshold: 1
+
+Outputs:
+  BackendUrl:
+    Value: !Sub "https://${BackendService.ServiceUrl}"

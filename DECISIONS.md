@@ -1,5 +1,7 @@
 # Registro de decisiones técnicas
 
+Este archivo conserva el registro histórico. Las decisiones vigentes están en [docs/DECISIONS.md](docs/DECISIONS.md); el estado real está en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 Este documento registra las decisiones, propuestas y criterios técnicos de DECK REMOTE AI.
 
 Cada entrada identifica su estado para diferenciar las decisiones aprobadas de las tecnologías que todavía requieren investigación.
@@ -71,7 +73,7 @@ Facilitar la mantenibilidad, las pruebas, la separación de responsabilidades y 
 
 ## DEC-005: Lenguaje principal
 
-Estado: Provisional.
+Estado: Confirmada para el MVP.
 
 Tecnología evaluada: Python.
 
@@ -79,11 +81,11 @@ Uso previsto:
 Desarrollo del backend y del agente remoto.
 
 Justificación:
-Permite desarrollar aplicaciones web, automatizaciones y componentes de administración de sistemas.
+Python se usa en el backend Django y en el agente remoto.
 
 ## DEC-006: Framework backend
 
-Estado: Provisional.
+Estado: Implementada.
 
 Tecnología evaluada: Django.
 
@@ -92,7 +94,7 @@ Proporciona una estructura para desarrollar aplicaciones web y gestionar usuario
 
 ## DEC-007: Tecnologías del frontend
 
-Estado: En evaluación.
+Estado: Implementada para el panel web.
 
 Tecnologías:
 - HTML.
@@ -104,7 +106,7 @@ Construcción de una interfaz web adaptable a teléfonos móviles y computadoras
 
 ## DEC-008: Persistencia de datos
 
-Estado: En evaluación.
+Estado: PostgreSQL implementado y probado localmente; SQLite disponible para desarrollo.
 
 Tecnología candidata: PostgreSQL.
 
@@ -113,20 +115,22 @@ Herramienta complementaria prevista: Django ORM.
 Justificación:
 La aplicación necesita conservar usuarios, dispositivos registrados, sesiones, configuraciones y registros de auditoría.
 
-La selección definitiva deberá considerar integración con Django, seguridad, mantenimiento y despliegue en AWS.
+Las migraciones Django se aplicaron en PostgreSQL 18 local y las pruebas API pasaron contra PostgreSQL. Docker Compose se conserva como alternativa reproducible, pero Docker no está instalado.
 
 ## DEC-009: Comunicación remota
 
-Estado: En evaluación.
+Estado: Parcialmente implementada.
 
-Tecnología considerada: OpenSSH.
+Tecnologías:
+- HTTPS REST saliente entre agente y backend remoto.
+- MJPEG HTTPS y control HTTPS local, respectivamente en los puertos 8765 y 8766.
 
 Justificación:
 SSH proporciona un mecanismo de administración remota mediante comunicaciones cifradas.
 
-La arquitectura definitiva deberá determinar cómo se establecerán las conexiones entre el servidor y las computadoras, considerando NAT y CGNAT.
+El agente anuncia estado y consulta operaciones autorizadas mediante polling autenticado. La pantalla se sirve directamente desde el agente; todavía no hay relay remoto y no se garantiza acceso detrás de NAT/CGNAT.
 
-No se ha aprobado todavía el mecanismo de comunicación del agente remoto.
+La ruta remota seleccionada para el MVP es Tailscale Serve en HTTPS privado, sin depender de la misma LAN. El dashboard entrega ratón/teclado/texto por operaciones Django asociadas a sesiones autenticadas; el endpoint HTTP de control permanece en loopback y no se publica.
 
 ## DEC-010: Agente remoto independiente
 
@@ -138,24 +142,26 @@ El agente remoto será un componente independiente del backend.
 Justificación:
 Permitirá separar las funciones ejecutadas en la computadora administrada de la lógica central de la aplicación.
 
-Su mecanismo de comunicación y sus responsabilidades definitivas están pendientes de diseño.
+El agente mantiene captura y control como procesos independientes. Su integración backend está implementada mediante un cliente REST saliente.
 
 ## DEC-011: Infraestructura cloud
 
-Estado: Prevista.
+Estado: La plantilla inicial App Runner fue validada, pero el servicio no está habilitado para la cuenta actual (`SubscriptionRequiredException`); AWS permanece en lectura porque STS corresponde a root.
 
 Plataforma: Amazon Web Services (AWS).
 
 Justificación:
 El proyecto debe integrarse con servicios AWS para cumplir los objetivos y criterios de evaluación del hackathon.
 
-Los servicios específicos todavía deben seleccionarse y justificarse técnicamente.
+La plantilla inicial selecciona App Runner, RDS PostgreSQL, VPC Connector, IAM y Secrets Manager. `validate-template` pasó, pero `list-services` devuelve `SubscriptionRequiredException`. El tipo de CloudFormation `AWS::ECS::ExpressGatewayService` está disponible para evaluar una migración; no hay ECS ni RDS desplegados y no se escribieron recursos.
+
+Para acceso remoto inmediato se selecciona Tailscale Serve privado, no una publicación AWS ni Funnel. La comparación de WSS/WebRTC y AWS IoT Secure Tunneling está en `docs/REMOTE_ACCESS.md`.
 
 La integración de AWS representa el 35 % de los criterios de evaluación del evento.
 
 ## DEC-012: Inteligencia artificial
 
-Estado: Futura.
+Estado: Interfaz desacoplada implementada; proveedor real futuro.
 
 Uso previsto:
 - Análisis de registros.
@@ -166,7 +172,7 @@ Uso previsto:
 Justificación:
 Complementar las capacidades de administración remota con herramientas de análisis y asistencia.
 
-El proveedor, los servicios y el mecanismo de integración todavía no están definidos.
+`DisabledProvider` indica explícitamente que no hay proveedor configurado y no simula resultados generativos. No hay clave API disponible.
 
 ## DEC-013: Desarrollo de un MVP
 
@@ -207,16 +213,14 @@ El repositorio permanecerá privado durante el desarrollo y deberá revisarse an
 
 ## DEC-015: Comunicación entre componentes
 
-Estado: Pendiente de definición.
+Estado: API REST implementada para el MVP.
 
-Aspectos por investigar:
-- Comunicación entre frontend y backend.
-- Uso de API REST.
-- Posible utilización de WebSocket.
-- Comunicación entre backend y agente remoto.
-- Conexiones salientes seguras.
-- Compatibilidad con NAT y CGNAT.
-- Administración de sesiones persistentes.
+Decisión:
+- Frontend/backend: same-origin REST con sesión Django y CSRF; token endpoint separado para clientes móviles.
+- Agente/backend: heartbeat y polling REST autenticado, HTTPS si el backend es remoto.
+- No se usa WebSocket en el MVP.
+
+Para el MVP, la comunicación permanece en HTTPS REST polling sobre el tailnet; no hay WSS. Pendiente: verificar Tailscale Serve desde Android y diseñar un relay WebRTC/WSS solo si se elimina la dependencia de Tailscale.
 
 Justificación:
 Definir un mecanismo seguro, confiable y viable para administrar computadoras desde Internet.

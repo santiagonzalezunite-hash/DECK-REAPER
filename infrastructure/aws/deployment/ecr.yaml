@@ -1,0 +1,23 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Private, immutable ECR repository for DECK REMOTE AI images
+
+Resources:
+  DeckRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: deck-remote-ai
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      EncryptionConfiguration:
+        EncryptionType: AES256
+      Tags:
+        - Key: Application
+          Value: deck-remote-ai
+
+Outputs:
+  RepositoryUri:
+    Description: Push the built image to this repository before creating the service stack.
+    Value: !GetAtt DeckRepository.RepositoryUri

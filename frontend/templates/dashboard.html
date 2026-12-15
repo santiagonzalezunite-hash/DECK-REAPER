@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  {% load static %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DECK REMOTE AI - Panel</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+  <header class="topbar"><strong>DECK REMOTE AI</strong><span id="user-name"></span><button id="logout">Salir</button></header>
+  <main class="layout">
+    <section class="panel">
+      <h2>Dispositivos</h2>
+      <button id="register-device">Registrar dispositivo</button>
+      <div id="devices" class="cards"></div>
+      <pre id="agent-credentials" hidden></pre>
+    </section>
+    <section class="panel">
+      <h2>Sesiones y operaciones</h2>
+      <div id="sessions"></div>
+      <p id="api-status" role="status"></p>
+      <div class="remote-controls">
+        <button data-action="status">Estado</button>
+        <button data-action="clear">Borrar campo activo</button>
+      </div>
+      <div class="remote-controls">
+        <input id="remote-text" maxlength="512" placeholder="Texto para escribir en el PC">
+        <button id="send-text">Enviar texto</button>
+      </div>
+      <div id="remote-screen-container" hidden>
+        <h3>Pantalla compartida</h3>
+        <p id="remote-screen-status" role="status" aria-live="polite"></p>
+        <img id="remote-screen" class="screen" alt="Transmisión no disponible">
+        <button id="retry-remote-screen" type="button">Reconectar vídeo</button>
+        <p>Arrastra sobre la imagen para mover el puntero; suelta para hacer clic.</p>
+      </div>
+    </section>
+  </main>
+  <script src="{% static 'js/dashboard.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+.git
+.venv
+__pycache__
+*.py[cod]
+*.sqlite3
+backend/staticfiles/
+.env
+.env.*
+!.env.example
+agent/security/certificates/
+prototype/
+tests/
+
+# Git and local environments
+.git
+.venv
+venv
+.env
+.env.*
+!.env.example
+
+# Private certificates and keys
+agent/security/certificates/
+*.key
+*.pem
+*.bak
+*.save
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local dependencies and generated assets
+node_modules/
+*.log
+
+# Git and local environments
+.git
+.venv
+venv
+.env
+.env.*
+!.env.example
+
+# Private certificates and keys
+agent/security/certificates/
+*.key
+*.pem
+*.bak
+*.save
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local dependencies and generated assets
+node_modules/
+*.log

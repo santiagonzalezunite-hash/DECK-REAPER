@@ -1,0 +1,245 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: DECK REMOTE AI on ECS Express with private, persistent PostgreSQL
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: Immutable ECR image tag or digest, pushed before creating this stack.
+  ServiceName:
+    Type: String
+    Default: deck-remote-ai
+    AllowedPattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$"
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  VpcCidr:
+    Type: String
+    Description: CIDR of the VPC; allows only internal traffic to the application port.
+  SubnetOne:
+    Type: AWS::EC2::Subnet::Id
+    Description: Subnet in the selected VPC and a different AZ from SubnetTwo.
+  SubnetTwo:
+    Type: AWS::EC2::Subnet::Id
+    Description: Subnet in the selected VPC and a different AZ from SubnetOne.
+  DjangoAllowedHosts:
+    Type: String
+    Default: localhost
+    AllowedPattern: "^[A-Za-z0-9][A-Za-z0-9.-]*(,[A-Za-z0-9][A-Za-z0-9.-]*)*$"
+    Description: Exact hostnames only. Update to the service hostname after its first creation.
+  DjangoCsrfTrustedOrigins:
+    Type: String
+    Default: https://localhost
+    AllowedPattern: "^https://[A-Za-z0-9][A-Za-z0-9.-]*(,https://[A-Za-z0-9][A-Za-z0-9.-]*)*$"
+    Description: Exact HTTPS origins only. Update to the service origin after its first creation.
+  DatabaseUsername:
+    Type: String
+    Default: deck
+    AllowedPattern: "^[a-zA-Z][a-zA-Z0-9_]{0,62}$"
+
+Resources:
+  DatabaseCredentials:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "${AWS::StackName}/postgres"
+      Description: PostgreSQL credentials for DECK REMOTE AI
+      GenerateSecretString:
+        SecretStringTemplate: !Sub '{"username":"${DatabaseUsername}"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+      Tags:
+        - Key: Application
+          Value: deck-remote-ai
+
+  DjangoSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "${AWS::StackName}/django-secret-key"
+      Description: Django signing secret for DECK REMOTE AI
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludePunctuation: true
+      Tags:
+        - Key: Application
+          Value: deck-remote-ai
+
+  ApplicationSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Internal-only ingress to the DECK application container
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - Description: Allow load balancer and in-VPC application traffic only
+          IpProtocol: tcp
+          FromPort: 8000
+          ToPort: 8000
+          CidrIp: !Ref VpcCidr
+      Tags:
+        - Key: Application
+          Value: deck-remote-ai
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL is reachable only from DECK application tasks
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref ApplicationSecurityGroup
+      Tags:
+        - Key: Application
+          Value: deck-remote-ai
+
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: DECK PostgreSQL subnets across two Availability Zones
+      SubnetIds:
+        - !Ref SubnetOne
+        - !Ref SubnetTwo
+      Tags:
+        - Key: Application
+          Value: deck-remote-ai
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: 20
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: deck
+      MasterUsername: !Ref DatabaseUsername
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DatabaseCredentials}:SecretString:password}}"
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 7
+      CopyTagsToSnapshot: true
+      VPCSecurityGroups:
+        - !Ref DatabaseSecurityGroup
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      Tags:
+        - Key: Application
+          Value: deck-remote-ai
+
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: deck-remote-ai-ecs-execution
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies:
+        - PolicyName: ReadDeckRuntimeSecrets
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref DatabaseCredentials
+                  - !Ref DjangoSecret
+
+  InfrastructureRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: deck-remote-ai-ecs-infrastructure
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSInfrastructureRoleforExpressGatewayServices
+
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: deck-remote-ai-ecs-task
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+
+  ExpressService:
+    Type: AWS::ECS::ExpressGatewayService
+    DependsOn:
+      - Database
+    Properties:
+      ServiceName: !Ref ServiceName
+      InfrastructureRoleArn: !GetAtt InfrastructureRole.Arn
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      Cpu: "256"
+      Memory: "512"
+      HealthCheckPath: /healthz/
+      NetworkConfiguration:
+        SecurityGroups:
+          - !Ref ApplicationSecurityGroup
+        Subnets:
+          - !Ref SubnetOne
+          - !Ref SubnetTwo
+      ScalingTarget:
+        AutoScalingMetric: AVERAGE_CPU
+        AutoScalingTargetValue: 60
+        MinTaskCount: 1
+        MaxTaskCount: 1
+      PrimaryContainer:
+        Image: !Ref ImageUri
+        ContainerPort: 8000
+        Environment:
+          - Name: DJANGO_ENV
+            Value: production
+          - Name: DJANGO_DEBUG
+            Value: "false"
+          - Name: DJANGO_SECURE_COOKIES
+            Value: "true"
+          - Name: DJANGO_SECURE_SSL_REDIRECT
+            Value: "true"
+          - Name: DJANGO_SECURE_HSTS_SECONDS
+            Value: "300"
+          - Name: DJANGO_ALLOWED_HOSTS
+            Value: !Ref DjangoAllowedHosts
+          - Name: DJANGO_CSRF_TRUSTED_ORIGINS
+            Value: !Ref DjangoCsrfTrustedOrigins
+          - Name: POSTGRES_DB
+            Value: deck
+          - Name: POSTGRES_USER
+            Value: !Ref DatabaseUsername
+          - Name: POSTGRES_HOST
+            Value: !GetAtt Database.Endpoint.Address
+          - Name: POSTGRES_PORT
+            Value: "5432"
+          - Name: POSTGRES_SSLMODE
+            Value: require
+        Secrets:
+          - Name: DJANGO_SECRET_KEY
+            ValueFrom: !Ref DjangoSecret
+          - Name: POSTGRES_PASSWORD
+            ValueFrom: !Sub "${DatabaseCredentials}:password::"
+
+Outputs:
+  ServiceEndpoint:
+    Description: Public HTTPS endpoint managed by ECS Express.
+    Value: !GetAtt ExpressService.Endpoint
+  DatabaseEndpoint:
+    Description: Private PostgreSQL endpoint.
+    Value: !GetAtt Database.Endpoint.Address
+  EcrImage:
+    Description: The image configured for this service.
+    Value: !Ref ImageUri
