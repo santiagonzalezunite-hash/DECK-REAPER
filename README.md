@@ -2,111 +2,60 @@
 
 ## 1. Descripción
 
-DECK REMOTE AI es una aplicación web orientada a la productividad laboral que busca permitir el acceso y la administración remota de computadoras desde otros dispositivos, especialmente teléfonos móviles.
+DECK REMOTE AI es un prototipo de productividad laboral cuyo objetivo es permitir que un usuario acceda y administre una computadora propia o expresamente autorizada desde otro dispositivo, especialmente un teléfono móvil.
 
-El proyecto forma parte del Reto 5 — Productividad laboral del hackathon.
+El proyecto forma parte del **Reto 5 — Productividad laboral** del hackathon y prioriza modularidad, seguridad, validación técnica y documentación honesta del estado de desarrollo.
 
-Su desarrollo prioriza la seguridad, la modularidad, la mantenibilidad y la documentación técnica.
+## 2. MVP experimental
 
-## 2. Objetivo
+El repositorio contiene prototipos locales para:
 
-Desarrollar una plataforma que permita a usuarios autorizados conectarse a sus propias computadoras desde cualquier lugar con acceso a Internet, mediante una interfaz web y mecanismos de comunicación seguros.
-
-## 3. Alcance del proyecto
-
-### 3.1. MVP — Primera versión funcional
-
-La primera versión se centrará en:
-
-- Autenticación de usuarios.
-- Registro de computadoras autorizadas.
-- Conexión remota segura.
-- Acceso remoto a terminal.
-- Gestión básica de sesiones.
+- Captura de pantalla autorizada mediante GNOME ScreenCast Portal.
+- Transporte de vídeo mediante PipeWire y procesamiento con GStreamer.
+- Publicación de la pantalla como flujo MJPEG.
+- Control experimental de teclado y puntero mediante GNOME RemoteDesktop Portal.
 - Interfaz web adaptable a dispositivos móviles.
 
-### 3.2. Funcionalidades futuras
+Los componentes principales del prototipo están en `prototype/mvp/`.
 
-Sujetas a viabilidad técnica y tiempo disponible:
+## 3. Arquitectura
 
-- Supervisión del estado de los equipos.
-- Administración ampliada de recursos.
-- Acceso gráfico remoto.
-- Asistencia mediante inteligencia artificial.
-- Análisis y recomendaciones sobre eventos del sistema.
+- **Prototipo de captura:** GNOME ScreenCast Portal, PipeWire y GStreamer.
+- **Transmisión:** servidor HTTP MJPEG.
+- **Control remoto:** GNOME RemoteDesktop Portal y endpoints HTTP.
+- **Backend / API:** módulos de aplicación y proxy MJPEG.
+- **Infraestructura:** AWS previsto para despliegue, no confirmado como desplegado.
 
-## 4. Arquitectura modular
+La arquitectura todavía requiere consolidación para producción. El prototipo actual se orienta a pruebas locales y redes autorizadas.
 
-La estructura conceptual del proyecto contempla los siguientes componentes:
+## 4. Estado de desarrollo — 15 de diciembre de 2026
 
-- **Backend:** lógica principal, usuarios, autenticación, dispositivos y sesiones.
-- **Frontend:** interfaz web y experiencia de usuario.
-- **Agent:** componente independiente para la comunicación y administración del equipo remoto.
-- **AI:** análisis y recomendaciones mediante inteligencia artificial.
-- **Infrastructure:** organización del despliegue y los servicios de AWS.
-- **Tests:** pruebas funcionales, integración y seguridad.
-- **Docs:** documentación técnica.
-- **Scripts:** automatizaciones y herramientas auxiliares.
+| Componente | Estado |
+|---|---|
+| Captura de pantalla local | Prototipo implementado; prueba local de visualización documentada |
+| Streaming MJPEG | Integración local reportada como satisfactoria |
+| Teclado y puntero | Prototipo experimental; validación completa pendiente |
+| Backend / proxy MJPEG | En integración; se observó una incidencia upstream que requiere corrección |
+| AWS | Integración/despliegue no confirmado |
+| Seguridad de producción | Pendiente de endurecimiento y auditoría |
 
-Esta estructura es un diseño inicial. Los directorios y módulos se crearán progresivamente conforme avance la implementación.
+Consulta el informe completo en [docs/INFORME_TECNICO_ENTREGA.md](docs/INFORME_TECNICO_ENTREGA.md).
 
-## 5. Tecnologías
+## 5. Seguridad y uso
 
-### 5.1. Herramientas confirmadas
+Los prototipos dependen de la autorización interactiva de los portales de escritorio. Están destinados exclusivamente a equipos propios o expresamente autorizados. No se deben exponer directamente a Internet ni utilizar en producción sin autenticación robusta, transporte seguro, gestión de sesiones, controles de acceso y pruebas de seguridad.
 
-- Ubuntu: entorno de desarrollo.
-- Visual Studio Code: editor.
-- Git: control de versiones.
-- GitHub: alojamiento del repositorio.
+## 6. Tecnologías
 
-### 5.2. Tecnologías en evaluación
+- Python
+- GNOME Desktop Portals
+- PipeWire
+- GStreamer
+- HTTP / MJPEG
+- Git y GitHub
+- AWS (plataforma de despliegue prevista; estado no confirmado)
 
-- Python: lenguaje para el backend y el agente remoto.
-- Django: framework del backend.
-- HTML, CSS y JavaScript: desarrollo del frontend.
-- OpenSSH: comunicación y administración remota mediante SSH.
-- PostgreSQL: sistema propuesto para la persistencia de datos.
+## 7. Equipo y repositorio
 
-### 5.3. Infraestructura prevista
-
-- AWS: plataforma prevista para el despliegue.
-- Los servicios específicos de infraestructura todavía están pendientes de selección.
-
-Las decisiones tecnológicas definitivas se registrarán en DECISIONS.md.
-
-## 6. Seguridad
-
-La seguridad deberá contemplar:
-
-- Autenticación y autorización.
-- Comunicaciones cifradas.
-- Gestión segura de credenciales.
-- Control de sesiones.
-- Validación de entradas.
-- Restricción de operaciones sensibles.
-- Registro de eventos y auditoría.
-
-Estos requisitos deberán diseñarse, implementarse y probarse durante el desarrollo.
-
-## 7. Principios de desarrollo
-
-- Arquitectura modular.
-- Separación de responsabilidades.
-- Código legible y mantenible.
-- Seguridad desde el diseño.
-- Pruebas antes de integrar funcionalidades.
-- Control de versiones mediante Git.
-- Documentación técnica continua.
-- Validación de cada componente antes de integrarlo.
-
-## 8. Estado del proyecto
-
-Fase actual: preparación del entorno, planificación y consolidación de la arquitectura.
-
-El repositorio y la documentación inicial están publicados en GitHub. La implementación funcional de la aplicación todavía está pendiente.
-
-## 9. Repositorio
-
-Equipo: DECK REAPER.
-
-Repositorio: https://github.com/santiagonzalezunite-hash/DECK-REAPER
+**Equipo:** DECK REAPER  
+**Repositorio:** https://github.com/santiagonzalezunite-hash/DECK-REAPER
